@@ -80,6 +80,50 @@ def_cal_duration = '10'
 def_new_cal_table_name = 'Honeywell_3300V'  # TODO 10/12/2026 change this to date or something
 def_weight_value = '100'
 
+class settings_widget(QWidget):
+
+    def __init__(self, parent):
+        super().__init__()
+        self.parent = parent
+
+        self.generate_ui()
+
+        self.setWindowTitle("Settings")
+
+    def generate_ui(self):
+        self.create_settings_box()
+        self.create_calibration_factor_box()
+
+        layout = QVBoxLayout()
+        layout.addWidget(self.settings_box)
+        layout.addWidget(self.calibration_factor_box)
+        self.setLayout(layout)
+        self.settings_box.setMaximumHeight(self.settings_box.sizeHint().height())
+
+    def create_settings_box(self):
+        self.settings_box = QGroupBox('Settings')
+        
+        self.tare_lbl = QLabel("<--- Only click this if there is nothing on the scale")
+        self.tare_btn = QPushButton(text="Tare")
+        self.tare_btn.clicked.connect(lambda: self.parent.send_to_arduino("tare"))
+        
+        layout = QFormLayout()
+        layout.addRow(self.tare_btn,self.tare_lbl)
+        self.settings_box.setLayout(layout)
+    
+    def create_calibration_factor_box(self):
+        self.calibration_factor_box = QGroupBox("Calibration Factor")
+        
+        self.send_lineedit = QLineEdit()
+        self.send_lineedit.setPlaceholderText("-1870")
+        self.send_lineedit.setToolTip("Enter new calibration factor to send")
+        self.send_btn = QPushButton("Send")
+        self.send_lineedit.returnPressed.connect(lambda: self.parent.send_to_arduino(self.send_lineedit.text()))
+        self.send_btn.clicked.connect(lambda: self.parent.send_to_arduino(self.send_lineedit.text()))
+                
+        layout = QFormLayout()
+        layout.addRow(self.send_lineedit,self.send_btn)
+        self.calibration_factor_box.setLayout(layout)
 
 class new_calibration_widget(QWidget):
 
@@ -423,34 +467,33 @@ class app(QGroupBox):
     # CREATE GUI ELEMENTS
     def generate_ui(self):
         self.create_connect_box()
-        self.create_settings_box()
-        self.create_calibration_factor_box()
         self.create_data_receive_box()
         self.create_datafile_box()
 
         self.new_cal_widget = new_calibration_widget(self)
-        self.new_cal_btn = QPushButton("New calibration",checkable=True)
+        self.new_cal_btn = QPushButton("Open Calibration Widget",checkable=True)
         self.new_cal_btn.toggled.connect(self.new_cal_btn_toggled)
+
+        self.settings_widget = settings_widget(self)
+        self.open_settings_btn = QPushButton("Open Settings Widget", checkable=True)
+        self.open_settings_btn.toggled.connect(self.open_settings_btn_toggled)
                 
-        top_layout = QHBoxLayout()
         col1 = QVBoxLayout()
         col1.addWidget(self.connect_box)
-        col1.addWidget(self.settings_box)
-        col1.addWidget(self.calibration_factor_box)
+        col1.addWidget(self.open_settings_btn)
         col1.addWidget(self.new_cal_btn)
         col1.addWidget(self.datafile_groupbox)
         col2 = QVBoxLayout()
         col2.addWidget(self.data_receive_box)
-        top_layout.addLayout(col1)
-        top_layout.addLayout(col2)
+        
+        layout = QHBoxLayout()
+        layout.addLayout(col1)
+        layout.addLayout(col2)
 
-        self.layout = QVBoxLayout()
-        self.layout.addLayout(top_layout)
-        self.setLayout(self.layout)
+        self.setLayout(layout)
         self.setTitle('Load Cell Reading')
 
         self.connect_box.setMaximumHeight(self.connect_box.sizeHint().height())
-        self.settings_box.setMaximumHeight(self.settings_box.sizeHint().height())
         self.data_receive_box.setMinimumWidth(370)
         
     def create_connect_box(self):
@@ -466,31 +509,6 @@ class app(QGroupBox):
         connect_box_layout.addRow(self.portLbl,self.port_widget)
         connect_box_layout.addRow(self.refresh_btn,self.connect_btn)
         self.connect_box.setLayout(connect_box_layout)
-
-    def create_settings_box(self):
-        self.settings_box = QGroupBox('Settings')
-        
-        self.tare_lbl = QLabel("<--- Only click this if there is nothing on the scale")
-        self.tare_btn = QPushButton(text="Tare")
-        self.tare_btn.clicked.connect(lambda: self.send_to_arduino("tare"))
-        
-        layout = QFormLayout()
-        layout.addRow(self.tare_btn,self.tare_lbl)
-        self.settings_box.setLayout(layout)
-
-    def create_calibration_factor_box(self):
-        self.calibration_factor_box = QGroupBox("Calibration Factor")
-        
-        self.send_lineedit = QLineEdit()
-        self.send_lineedit.setPlaceholderText("-1870")
-        self.send_lineedit.setToolTip("Enter new calibration factor to send")
-        self.send_btn = QPushButton("Send")
-        self.send_lineedit.returnPressed.connect(lambda: self.send_to_arduino(self.send_lineedit.text()))
-        self.send_btn.clicked.connect(lambda: self.send_to_arduino(self.send_lineedit.text()))
-        
-        layout = QFormLayout()
-        layout.addRow(self.send_lineedit,self.send_btn)
-        self.calibration_factor_box.setLayout(layout)
 
     def create_data_receive_box(self):
         self.data_receive_box = QGroupBox()
@@ -607,6 +625,19 @@ class app(QGroupBox):
         layout.addRow(self.data_file_textedit)
         self.datafile_groupbox.setLayout(layout)
 
+    
+    ########################################
+    # BUTTON FUNCTIONS
+    def open_settings_btn_toggled(self, checked):
+        if checked:
+            # Show settings widget
+            self.settings_widget.show()
+            self.open_settings_btn.setText("Close Settings Widget")
+        else:
+            # Hide settings widget
+            self.settings_widget.hide()
+            self.open_settings_btn.setText("Open Settings Widget")
+
     def new_cal_btn_toggled(self, checked):
         if checked:
             # Show calibration widget
@@ -683,8 +714,8 @@ class app(QGroupBox):
             self.connect_btn.setToolTip("Disconnect from " + self.portStr)
             self.refresh_btn.setEnabled(False)
             self.port_widget.setEnabled(False)
-            self.settings_box.setEnabled(True)
-            self.calibration_factor_box.setEnabled(True)
+            self.open_settings_btn.setEnabled(False)
+            self.new_cal_btn.setEnabled(False)
             self.datafile_groupbox.setEnabled(True)
         
         else:
@@ -694,9 +725,10 @@ class app(QGroupBox):
             self.connect_btn.setChecked(False)
             self.refresh_btn.setEnabled(True)
             self.port_widget.setEnabled(True)
-            self.settings_box.setEnabled(False)
-            self.calibration_factor_box.setEnabled(False)
+            self.open_settings_btn.setEnabled(False)
+            self.new_cal_btn.setEnabled(False)
             self.datafile_groupbox.setEnabled(False)
+
 
     ########################################
     # RECORD DATA
