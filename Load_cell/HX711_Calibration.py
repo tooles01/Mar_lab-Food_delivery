@@ -467,7 +467,8 @@ class app(QGroupBox):
     # CREATE GUI ELEMENTS
     def generate_ui(self):
         self.create_connect_box()
-        self.create_data_receive_box()
+        self.create_raw_data_receive_box()
+        self.create_parsed_data_receive_box()
         self.create_datafile_box()
 
         self.new_cal_widget = new_calibration_widget(self)
@@ -482,9 +483,10 @@ class app(QGroupBox):
         col1.addWidget(self.connect_box)
         col1.addWidget(self.open_settings_btn)
         col1.addWidget(self.new_cal_btn)
-        col1.addWidget(self.datafile_groupbox)
+        col1.addWidget(self.raw_data_receive_box)
         col2 = QVBoxLayout()
-        col2.addWidget(self.data_receive_box)
+        col2.addWidget(self.parsed_data_receive_box)
+        col2.addWidget(self.datafile_groupbox)
         
         layout = QHBoxLayout()
         layout.addLayout(col1)
@@ -494,7 +496,7 @@ class app(QGroupBox):
         self.setTitle('Load Cell Reading')
 
         self.connect_box.setMaximumHeight(self.connect_box.sizeHint().height())
-        self.data_receive_box.setMinimumWidth(370)
+        self.raw_data_receive_box.setMinimumWidth(370)
         
     def create_connect_box(self):
         self.connect_box = QGroupBox("Connect")
@@ -510,16 +512,37 @@ class app(QGroupBox):
         connect_box_layout.addRow(self.refresh_btn,self.connect_btn)
         self.connect_box.setLayout(connect_box_layout)
 
-    def create_data_receive_box(self):
-        self.data_receive_box = QGroupBox()
+    def create_raw_data_receive_box(self):
+        self.raw_data_receive_box = QGroupBox("Raw data")
 
         self.raw_write_display = QTextEdit(readOnly=True)
-        self.messages_received_display = QTextEdit(readOnly=True)
+        self.messages_received_display = QTextEdit(readOnly=True)        
+        
+        # Clear buttons
+        self.clear_btn_write = QPushButton("Clear")
+        self.clear_btn_read = QPushButton("Clear")
+        self.clear_btn_write.setToolTip("Clear display")
+        self.clear_btn_read.setToolTip("Clear display (Does not affect data collection)")
+        self.clear_btn_write.clicked.connect(lambda: self.raw_write_display.clear())
+        self.clear_btn_read.clicked.connect(lambda: self.messages_received_display.clear())
+        
+        # Layout
+        layout = QFormLayout()
+        layout.addRow(QLabel("Data sent:"),self.clear_btn_write)
+        layout.addRow(self.raw_write_display)
+        layout.addRow(QLabel("Messages received from Arduino:"),self.clear_btn_read)
+        layout.addRow(self.messages_received_display)
+        #layout.addRow(QLabel("Data received:"),self.clear_btn_read)
+        self.raw_data_receive_box.setLayout(layout)
+
+    def create_parsed_data_receive_box(self):
+        self.parsed_data_receive_box = QGroupBox("Parsed Data")
+
         self.scale1_display     = QTextEdit(readOnly=True)
         self.scale2_display     = QTextEdit(readOnly=True)
         self.cal_factor_display = QTextEdit(readOnly=True)
         self.read_displays = [self.scale1_display, self.scale2_display, self.cal_factor_display]
-
+        
         # Scroll all three boxes together so the rows stay lined up
         for a in self.read_displays:
             for b in self.read_displays:
@@ -527,14 +550,11 @@ class app(QGroupBox):
                     a.verticalScrollBar().valueChanged.connect(b.verticalScrollBar().setValue)
 
         # Clear buttons
-        self.clear_btn_write = QPushButton("Clear")
-        self.clear_btn_read = QPushButton("Clear")
-        self.clear_btn_write.setToolTip("Clear display")
-        self.clear_btn_read.setToolTip("Clear displays (Does not affect data collection)")
-        self.clear_btn_write.clicked.connect(lambda: self.raw_write_display.clear())
-        self.clear_btn_read.clicked.connect(self.clear_read_displays)
-
-        # Side-by-side layout for the three boxes
+        self.clear_btn = QPushButton("Clear")
+        self.clear_btn.setToolTip("Clear displays (Does not affect data collection)")
+        self.clear_btn.clicked.connect(self.clear_read_displays)
+    
+        # Layout
         read_layout = QGridLayout()
         read_layout.addWidget(QLabel("Scale 1 (g):"),        0, 0)
         read_layout.addWidget(QLabel("Scale 2 (g):"),        0, 1)
@@ -543,15 +563,11 @@ class app(QGroupBox):
         read_layout.addWidget(self.scale2_display,           1, 1)
         read_layout.addWidget(self.cal_factor_display,       1, 2)
 
-        receive_box_layout = QFormLayout()
-        receive_box_layout.addRow(QLabel("Data sent:"),self.clear_btn_write)
-        receive_box_layout.addRow(self.raw_write_display)
-        receive_box_layout.addRow(QLabel("Messages received from Arduino:"))
-        receive_box_layout.addRow(self.messages_received_display)
-        receive_box_layout.addRow(QLabel("Data received:"),self.clear_btn_read)
-        receive_box_layout.addRow(read_layout)
-        self.data_receive_box.setLayout(receive_box_layout)
-
+        layout = QFormLayout()
+        layout.addRow(QLabel("Data received:"),self.clear_btn)
+        layout.addRow(read_layout)
+        self.parsed_data_receive_box.setLayout(layout)
+    
     def clear_read_displays(self):
         for d in self.read_displays:
             d.clear()
@@ -618,7 +634,6 @@ class app(QGroupBox):
         layout = QFormLayout()
         layout.addRow(QLabel('Directory:'),self.data_file_dir_lineEdit)
         layout.addRow(QLabel('File Name:'),self.data_file_name_lineEdit)
-        layout.addRow(QLabel('~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~'))
         layout.addRow(QLabel('Notes:'),self.data_file_notes_wid)
         layout.addRow(QLabel('~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~'))
         layout.addRow(record_layout)
@@ -824,8 +839,10 @@ class app(QGroupBox):
             c  = CALFAC_RE.search(text)
             if not (s1 and s2 and c):
                 logger.debug('Received from Arduino: %s', text)
-                self.messages_received_display.append(text)
+                #self.messages_received_display.append(text)
                 continue
+            to_display = f"{current_time}: {text}"
+            self.messages_received_display.append(to_display)
 
             # Show each value in its own box (raw text keeps the Arduino's formatting)
             self.scale1_display.append(s1.group(1))
