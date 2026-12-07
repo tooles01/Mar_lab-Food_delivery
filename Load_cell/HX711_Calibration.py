@@ -80,202 +80,21 @@ def_cal_duration = '10'
 def_new_cal_table_name = 'Honeywell_3300V'  # TODO 10/12/2026 change this to date or something
 def_weight_value = '100'
 
-class app(QGroupBox):
-    def __init__(self, port=""):
+
+class new_calibration_widget(QWidget):
+
+    def __init__(self, parent):
         super().__init__()
-        self.port = port
-        self.calibration_on = False
+        self.parent = parent
 
         self.generate_ui()
-        self.set_connected(False)
+
+        self.setWindowTitle("New calibration")
 
 
     ########################################
-    # CREATE GUI ELEMENTS
+    # GENERATE UI
     def generate_ui(self):
-        self.create_connect_box()
-        self.create_settings_box()
-        self.create_calibration_factor_box()
-        self.create_data_receive_box()
-        self.create_datafile_box()
-        self.create_new_calibration_box()
-
-        top_layout = QHBoxLayout()
-        col1 = QVBoxLayout()
-        col1.addWidget(self.connect_box)
-        col1.addWidget(self.settings_box)
-        col1.addWidget(self.calibration_factor_box)
-        col1.addWidget(self.datafile_groupbox)
-        col1.addWidget(self.new_cal_box)
-        col2 = QVBoxLayout()
-        col2.addWidget(self.data_receive_box)
-        top_layout.addLayout(col1)
-        top_layout.addLayout(col2)
-
-        self.layout = QVBoxLayout()
-        self.layout.addLayout(top_layout)
-        self.setLayout(self.layout)
-        self.setTitle('Load Cell Reading')
-
-        self.connect_box.setMaximumHeight(self.connect_box.sizeHint().height())
-        self.settings_box.setMaximumHeight(self.settings_box.sizeHint().height())
-        self.data_receive_box.setMinimumWidth(370)
-        
-    def create_connect_box(self):
-        self.connect_box = QGroupBox("Connect")
-
-        self.portLbl = QLabel(text="Port/Device:")
-        self.port_widget = QComboBox(currentIndexChanged=self.port_changed)
-        self.connect_btn = QPushButton(checkable=True,toggled=self.toggled_connect)
-        self.refresh_btn = QPushButton(text="Refresh",clicked=self.get_ports)
-        self.get_ports()
-
-        connect_box_layout = QFormLayout()
-        connect_box_layout.addRow(self.portLbl,self.port_widget)
-        connect_box_layout.addRow(self.refresh_btn,self.connect_btn)
-        self.connect_box.setLayout(connect_box_layout)
-
-    def create_settings_box(self):
-        self.settings_box = QGroupBox('Settings')
-        
-        self.tare_lbl = QLabel("<--- Only click this if there is nothing on the scale")
-        self.tare_btn = QPushButton(text="Tare")
-        self.tare_btn.clicked.connect(lambda: self.send_to_arduino("tare"))
-        
-        layout = QFormLayout()
-        layout.addRow(self.tare_btn,self.tare_lbl)
-        self.settings_box.setLayout(layout)
-
-    def create_calibration_factor_box(self):
-        self.calibration_factor_box = QGroupBox("Calibration Factor")
-        
-        self.send_lineedit = QLineEdit()
-        self.send_lineedit.setPlaceholderText("-1870")
-        self.send_lineedit.setToolTip("Enter new calibration factor to send")
-        self.send_btn = QPushButton("Send")
-        self.send_lineedit.returnPressed.connect(lambda: self.send_to_arduino(self.send_lineedit.text()))
-        self.send_btn.clicked.connect(lambda: self.send_to_arduino(self.send_lineedit.text()))
-        
-        layout = QFormLayout()
-        layout.addRow(self.send_lineedit,self.send_btn)
-        self.calibration_factor_box.setLayout(layout)
-
-    def create_data_receive_box(self):
-        self.data_receive_box = QGroupBox()
-
-        self.raw_write_display = QTextEdit(readOnly=True)
-        self.messages_received_display = QTextEdit(readOnly=True)
-        self.scale1_display     = QTextEdit(readOnly=True)
-        self.scale2_display     = QTextEdit(readOnly=True)
-        self.cal_factor_display = QTextEdit(readOnly=True)
-        self.read_displays = [self.scale1_display, self.scale2_display, self.cal_factor_display]
-
-        # Scroll all three boxes together so the rows stay lined up
-        for a in self.read_displays:
-            for b in self.read_displays:
-                if a is not b:
-                    a.verticalScrollBar().valueChanged.connect(b.verticalScrollBar().setValue)
-
-        # Clear buttons
-        self.clear_btn_write = QPushButton("Clear")
-        self.clear_btn_read = QPushButton("Clear")
-        self.clear_btn_write.setToolTip("Clear display")
-        self.clear_btn_read.setToolTip("Clear displays (Does not affect data collection)")
-        self.clear_btn_write.clicked.connect(lambda: self.raw_write_display.clear())
-        self.clear_btn_read.clicked.connect(self.clear_read_displays)
-
-        # Side-by-side layout for the three boxes
-        read_layout = QGridLayout()
-        read_layout.addWidget(QLabel("Scale 1 (g):"),        0, 0)
-        read_layout.addWidget(QLabel("Scale 2 (g):"),        0, 1)
-        read_layout.addWidget(QLabel("Calibration factor:"), 0, 2)
-        read_layout.addWidget(self.scale1_display,           1, 0)
-        read_layout.addWidget(self.scale2_display,           1, 1)
-        read_layout.addWidget(self.cal_factor_display,       1, 2)
-
-        receive_box_layout = QFormLayout()
-        receive_box_layout.addRow(QLabel("Data sent:"),self.clear_btn_write)
-        receive_box_layout.addRow(self.raw_write_display)
-        receive_box_layout.addRow(QLabel("Messages received from Arduino:"))
-        receive_box_layout.addRow(self.messages_received_display)
-        receive_box_layout.addRow(QLabel("Data received:"),self.clear_btn_read)
-        receive_box_layout.addRow(read_layout)
-        self.data_receive_box.setLayout(receive_box_layout)
-
-    def clear_read_displays(self):
-        for d in self.read_displays:
-            d.clear()
-
-    def create_datafile_box(self):
-        self.datafile_groupbox = QGroupBox('Data File')
-        
-        # Get number of last datafile in the folder
-        # Check what files are in this folder
-        list_of_files = os.listdir(main_datafile_directory)
-        list_of_files = [x for x in list_of_files if '.csv' in x]   # only get csv files
-        if not list_of_files:
-            self.last_datafile_number = -1  # if there are no files
-        else:
-            # find the number of the last data file **with today's date
-            last_datafile = list_of_files[len(list_of_files)-1]
-
-            # get the date
-            idx_first_underscore = last_datafile.find('_')
-            last_datafile_date = last_datafile[0:idx_first_underscore]
-            # if it is today's date: find the last datafile number
-            if last_datafile_date == current_date:
-                # get the number after 'datafile'
-                idx_datafile = last_datafile.rfind('datafile')
-                idx_next_underscore = last_datafile.find('_', idx_datafile, len(last_datafile))
-                idx_nextnext_underscore = last_datafile.find('_', idx_next_underscore+1, len(last_datafile))
-                idx_nextnext_period = last_datafile.find('.', idx_next_underscore+1, len(last_datafile))
-                # Filter out "not found" (-1) results, then take the smallest index
-                candidates = [i for i in (idx_nextnext_underscore,idx_nextnext_period) if i != -1]
-                result = min(candidates) if candidates else -1
-                last_datafile_num = last_datafile[idx_next_underscore+1:result]
-                try:
-                    self.last_datafile_number = int(last_datafile_num)
-                except ValueError as err:
-                    logger.debug('No number entered for last datafile') # TODO 10/26/2026 FIX
-                    self.last_datafile_number = -1
-            # if not: set the number to 0
-            else:
-                self.last_datafile_number = -1
-        
-        # Create datafile name
-        self.this_datafile_number = self.last_datafile_number + 1
-        self.this_datafile_number_padded = str(self.this_datafile_number).zfill(2) # zero pad
-        data_file_name = current_date + '_datafile_' + self.this_datafile_number_padded
-        
-        # GUI FEATURES
-        self.data_file_name_lineEdit = QLineEdit(text=data_file_name)
-        self.data_file_textedit = QTextEdit(readOnly=True)
-        self.data_file_dir_lineEdit = QLineEdit(text=main_datafile_directory,readOnly=True)
-        self.data_file_notes_wid = QLineEdit()
-        
-        # BUTTONS
-        self.begin_record_btn = QPushButton(text='Create File && Begin Recording',checkable=True)
-        self.begin_record_btn.clicked.connect(self.begin_record_btn_clicked)
-        self.end_record_btn = QPushButton(text='End Recording',checkable=True)
-        self.end_record_btn.clicked.connect(self.end_recording)
-        self.end_record_btn.setEnabled(False)
-        
-        record_layout = QHBoxLayout()
-        record_layout.addWidget(self.begin_record_btn)
-        record_layout.addWidget(self.end_record_btn)
-        
-        # LAYOUT
-        layout = QFormLayout()
-        layout.addRow(QLabel('Directory:'),self.data_file_dir_lineEdit)
-        layout.addRow(QLabel('File Name:'),self.data_file_name_lineEdit)
-        layout.addRow(QLabel('~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~'))
-        layout.addRow(QLabel('Notes:'),self.data_file_notes_wid)
-        layout.addRow(QLabel('~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~'))
-        layout.addRow(record_layout)
-        layout.addRow(self.data_file_textedit)
-        self.datafile_groupbox.setLayout(layout)
-
-    def create_new_calibration_box(self):
         self.new_cal_box = QGroupBox('New calibration')
         
         # File name/Directory
@@ -373,7 +192,7 @@ class app(QGroupBox):
         layout_calibration_box.addLayout(layout_results,1,2)
         layout_calibration_box.addLayout(layout_cal_file_output,1,3)
 
-        self.new_cal_box.setLayout(layout_calibration_box)
+        self.setLayout(layout_calibration_box)
         
         # Sizing
         self.collected_values_wid.setMaximumHeight(100)
@@ -383,164 +202,7 @@ class app(QGroupBox):
         self.write_to_file_wid.setFixedWidth(80)
         self.write_to_file_btn.setMaximumWidth(80)
         self.cal_file_written_display.setMaximumWidth(115)
-
     
-    ########################################
-    # CONNECT TO DEVICE
-    def get_ports(self):
-        self.port_widget.clear()
-        ports = list_ports.comports()
-        if ports:
-            for ser in ports:
-                port_device = ser[0]
-                port_description = ser[1]
-                if port_device in port_description:
-                    idx1 = port_description.find(port_device)
-                    port_description = port_description[:idx1-2]
-                ser_str = ('{}: {}').format(port_device,port_description)
-                self.port_widget.addItem(ser_str)
-        else:
-            self.port_widget.addItem(noPortMsg)
-
-        # if any are 'Arduino', set the first one to the current index
-        for item_idx in range(0,self.port_widget.count()):
-            this_item = self.port_widget.itemText(item_idx)
-            if 'Arduino' in this_item:
-                break
-        if item_idx != []:
-            self.port_widget.setCurrentIndex(item_idx)
-        else:
-            logger.debug('no Arduinos detected :(')
-    
-    def port_changed(self):
-        if self.port_widget.count() != 0:
-            self.port = self.port_widget.currentText()
-            if self.port == noPortMsg:
-                self.portStr = noPortMsg
-                self.connect_btn.setEnabled(False)
-                self.connect_btn.setText(noPortMsg)
-            else:
-                self.portStr = self.port[:self.port.index(':')]
-                self.connect_btn.setEnabled(True)
-                self.connect_btn.setText("Connect to  " + self.portStr)
-        
-    def toggled_connect(self, checked):
-        if checked:
-            i = self.port.index(':')
-            self.comPort = self.port[:i]
-            self.serial = QtSerialPort.QSerialPort(self.comPort,baudRate=flowSens_baud,readyRead=self.receive)
-            if not self.serial.isOpen():
-                if self.serial.open(QtCore.QIODevice.ReadWrite):
-                    self.set_connected(True)
-                else:
-                    self.set_connected(False)
-            else:
-                self.set_connected(True)
-        else:
-            try:
-                self.serial.close()
-                self.set_connected(False)
-            except AttributeError as err:
-                logger.error("error :( --> %s", err)
-    
-    def set_connected(self, connected):
-        if connected == True:
-            logger.info('Connected to ' + self.port_widget.currentText())
-            self.connect_btn.setText("Disconnect")
-            self.connect_btn.setToolTip("Disconnect from " + self.portStr)
-            self.refresh_btn.setEnabled(False)
-            self.port_widget.setEnabled(False)
-            self.settings_box.setEnabled(True)
-            self.calibration_factor_box.setEnabled(True)
-            self.datafile_groupbox.setEnabled(True)
-        
-        else:
-            logger.info('Disconnected from ' + self.port_widget.currentText())
-            self.connect_btn.setText("Connect")
-            self.connect_btn.setToolTip("Connect to " + self.portStr)
-            self.connect_btn.setChecked(False)
-            self.refresh_btn.setEnabled(True)
-            self.port_widget.setEnabled(True)
-            self.settings_box.setEnabled(False)
-            self.calibration_factor_box.setEnabled(False)
-            self.datafile_groupbox.setEnabled(False)
-
-    ########################################
-    # RECORD DATA
-    def begin_record_btn_clicked(self):
-        # Record button was checked- Begin Recording
-        if self.begin_record_btn.isChecked() == True:
-            logger.debug('begin record button clicked')
-            self.begin_record_btn.setText('Pause Recording')
-            self.end_record_btn.setEnabled(True)
-            
-            # Get file name & directory from GUI
-            datafile_name = self.data_file_name_lineEdit.text()
-            self.datafile_dir = os.path.join(self.data_file_dir_lineEdit.text(),f"{datafile_name}.csv")
-            
-            # If directory does not already exist: Create it
-            if not os.path.exists(self.data_file_dir_lineEdit.text()):
-                os.makedirs(self.data_file_dir_lineEdit.text(), exist_ok=True)
-                #os.mkdir(self.data_file_dir_lineEdit.text())
-                logger.debug('created folder at %s', self.data_file_dir_lineEdit.text())
-            
-            # If file does not already exist: Create it & write header
-            if not os.path.exists(self.datafile_dir):
-                logger.info('Creating new file: %s (%s)', datafile_name, self.datafile_dir)
-                File = datafile_name, ' '
-                file_created_time = get_current_time()
-                file_created_time = file_created_time[:-4]
-                Time = 'File Created: ', str(current_date + ' ' + file_created_time)
-                # Write file header
-                with open(self.datafile_dir,'a',newline='') as f:
-                    writer = csv.writer(f,delimiter=',')
-                    writer.writerow(File)
-                    writer.writerow(Time)
-                # Display (for the user)
-                self.data_file_textedit.append(datafile_name)
-                self.data_file_textedit.append('File Created: ' + str(current_date + ' ' + file_created_time))
-
-                # Write notes to file
-                self.this_file_notes = self.data_file_notes_wid.text()
-                notes_line_header = 'Notes: ', self.this_file_notes
-                with open(self.datafile_dir,'a',newline='') as f:
-                    writer = csv.writer(f,delimiter=',')
-                    writer.writerow(notes_line_header)
-                self.data_file_textedit.append('Notes: ' + self.this_file_notes)
-                
-                # Write variable headers to file
-                DataHead = 'Time','Instrument','Unit','Value'
-                with open(self.datafile_dir,'a',newline='') as f:
-                    writer = csv.writer(f,delimiter=',')
-                    writer.writerow("")
-                    writer.writerow("")
-                    writer.writerow(DataHead)
-            
-            # If file already exists
-            else:
-                logger.warning('File already exists: resuming recording to %s',self.datafile_dir)
-        # Record button was unchecked - Pause Recording
-        else:
-            logger.info('Recording paused')
-            self.begin_record_btn.setText('Resume Recording')
-
-    def end_recording(self):
-        logger.info('Ended recording to file: %s', self.data_file_name_lineEdit.text())        
-        
-        self.last_datafile_number = self.this_datafile_number + 1
-        
-        # update file number in box
-        self.this_datafile_number = self.this_datafile_number + 1
-        self.this_datafile_number_padded = str(self.this_datafile_number).zfill(2) # zero pad
-        data_file_name = current_date + '_datafile_' + self.this_datafile_number_padded
-        self.data_file_name_lineEdit.setText(data_file_name)
-
-        self.begin_record_btn.setText('Create File && Begin Recording')
-        self.begin_record_btn.setChecked(False)
-        self.end_record_btn.setChecked(False)
-        self.end_record_btn.setEnabled(False)
-        self.data_file_textedit.clear()
-   
     
     ########################################
     # CALIBRATION FUNCTIONS
@@ -713,8 +375,9 @@ class app(QGroupBox):
         # Reset
         self.calibration_on = False
         self.start_calibration_btn.setChecked(False)
-
-
+    
+    
+    ########################################
     # CALIBRATION TIMER
     def start_cal_duration_timer(self, duration):
         self.calibration_start_time = datetime.now()
@@ -738,7 +401,379 @@ class app(QGroupBox):
         
         self.start_calibration_btn.setChecked(False)
         self.analyze_cal_session()
+
     
+    ########################################
+    def closeEvent(self, event):
+        # Untoggle button in parent app
+        self.parent.new_cal_btn.setChecked(False)
+
+
+class app(QGroupBox):
+    def __init__(self, port=""):
+        super().__init__()
+        self.port = port
+        self.calibration_on = False
+
+        self.generate_ui()
+        self.set_connected(False)
+
+
+    ########################################
+    # CREATE GUI ELEMENTS
+    def generate_ui(self):
+        self.create_connect_box()
+        self.create_settings_box()
+        self.create_calibration_factor_box()
+        self.create_data_receive_box()
+        self.create_datafile_box()
+
+        self.new_cal_widget = new_calibration_widget(self)
+        self.new_cal_btn = QPushButton("New calibration",checkable=True)
+        self.new_cal_btn.toggled.connect(self.new_cal_btn_toggled)
+                
+        top_layout = QHBoxLayout()
+        col1 = QVBoxLayout()
+        col1.addWidget(self.connect_box)
+        col1.addWidget(self.settings_box)
+        col1.addWidget(self.calibration_factor_box)
+        col1.addWidget(self.new_cal_btn)
+        col1.addWidget(self.datafile_groupbox)
+        col2 = QVBoxLayout()
+        col2.addWidget(self.data_receive_box)
+        top_layout.addLayout(col1)
+        top_layout.addLayout(col2)
+
+        self.layout = QVBoxLayout()
+        self.layout.addLayout(top_layout)
+        self.setLayout(self.layout)
+        self.setTitle('Load Cell Reading')
+
+        self.connect_box.setMaximumHeight(self.connect_box.sizeHint().height())
+        self.settings_box.setMaximumHeight(self.settings_box.sizeHint().height())
+        self.data_receive_box.setMinimumWidth(370)
+        
+    def create_connect_box(self):
+        self.connect_box = QGroupBox("Connect")
+
+        self.portLbl = QLabel(text="Port/Device:")
+        self.port_widget = QComboBox(currentIndexChanged=self.port_changed)
+        self.connect_btn = QPushButton(checkable=True,toggled=self.toggled_connect)
+        self.refresh_btn = QPushButton(text="Refresh",clicked=self.get_ports)
+        self.get_ports()
+
+        connect_box_layout = QFormLayout()
+        connect_box_layout.addRow(self.portLbl,self.port_widget)
+        connect_box_layout.addRow(self.refresh_btn,self.connect_btn)
+        self.connect_box.setLayout(connect_box_layout)
+
+    def create_settings_box(self):
+        self.settings_box = QGroupBox('Settings')
+        
+        self.tare_lbl = QLabel("<--- Only click this if there is nothing on the scale")
+        self.tare_btn = QPushButton(text="Tare")
+        self.tare_btn.clicked.connect(lambda: self.send_to_arduino("tare"))
+        
+        layout = QFormLayout()
+        layout.addRow(self.tare_btn,self.tare_lbl)
+        self.settings_box.setLayout(layout)
+
+    def create_calibration_factor_box(self):
+        self.calibration_factor_box = QGroupBox("Calibration Factor")
+        
+        self.send_lineedit = QLineEdit()
+        self.send_lineedit.setPlaceholderText("-1870")
+        self.send_lineedit.setToolTip("Enter new calibration factor to send")
+        self.send_btn = QPushButton("Send")
+        self.send_lineedit.returnPressed.connect(lambda: self.send_to_arduino(self.send_lineedit.text()))
+        self.send_btn.clicked.connect(lambda: self.send_to_arduino(self.send_lineedit.text()))
+        
+        layout = QFormLayout()
+        layout.addRow(self.send_lineedit,self.send_btn)
+        self.calibration_factor_box.setLayout(layout)
+
+    def create_data_receive_box(self):
+        self.data_receive_box = QGroupBox()
+
+        self.raw_write_display = QTextEdit(readOnly=True)
+        self.messages_received_display = QTextEdit(readOnly=True)
+        self.scale1_display     = QTextEdit(readOnly=True)
+        self.scale2_display     = QTextEdit(readOnly=True)
+        self.cal_factor_display = QTextEdit(readOnly=True)
+        self.read_displays = [self.scale1_display, self.scale2_display, self.cal_factor_display]
+
+        # Scroll all three boxes together so the rows stay lined up
+        for a in self.read_displays:
+            for b in self.read_displays:
+                if a is not b:
+                    a.verticalScrollBar().valueChanged.connect(b.verticalScrollBar().setValue)
+
+        # Clear buttons
+        self.clear_btn_write = QPushButton("Clear")
+        self.clear_btn_read = QPushButton("Clear")
+        self.clear_btn_write.setToolTip("Clear display")
+        self.clear_btn_read.setToolTip("Clear displays (Does not affect data collection)")
+        self.clear_btn_write.clicked.connect(lambda: self.raw_write_display.clear())
+        self.clear_btn_read.clicked.connect(self.clear_read_displays)
+
+        # Side-by-side layout for the three boxes
+        read_layout = QGridLayout()
+        read_layout.addWidget(QLabel("Scale 1 (g):"),        0, 0)
+        read_layout.addWidget(QLabel("Scale 2 (g):"),        0, 1)
+        read_layout.addWidget(QLabel("Calibration factor:"), 0, 2)
+        read_layout.addWidget(self.scale1_display,           1, 0)
+        read_layout.addWidget(self.scale2_display,           1, 1)
+        read_layout.addWidget(self.cal_factor_display,       1, 2)
+
+        receive_box_layout = QFormLayout()
+        receive_box_layout.addRow(QLabel("Data sent:"),self.clear_btn_write)
+        receive_box_layout.addRow(self.raw_write_display)
+        receive_box_layout.addRow(QLabel("Messages received from Arduino:"))
+        receive_box_layout.addRow(self.messages_received_display)
+        receive_box_layout.addRow(QLabel("Data received:"),self.clear_btn_read)
+        receive_box_layout.addRow(read_layout)
+        self.data_receive_box.setLayout(receive_box_layout)
+
+    def clear_read_displays(self):
+        for d in self.read_displays:
+            d.clear()
+
+    def create_datafile_box(self):
+        self.datafile_groupbox = QGroupBox('Data File')
+        
+        # Get number of last datafile in the folder
+        # Check what files are in this folder
+        list_of_files = os.listdir(main_datafile_directory)
+        list_of_files = [x for x in list_of_files if '.csv' in x]   # only get csv files
+        if not list_of_files:
+            self.last_datafile_number = -1  # if there are no files
+        else:
+            # find the number of the last data file **with today's date
+            last_datafile = list_of_files[len(list_of_files)-1]
+
+            # get the date
+            idx_first_underscore = last_datafile.find('_')
+            last_datafile_date = last_datafile[0:idx_first_underscore]
+            # if it is today's date: find the last datafile number
+            if last_datafile_date == current_date:
+                # get the number after 'datafile'
+                idx_datafile = last_datafile.rfind('datafile')
+                idx_next_underscore = last_datafile.find('_', idx_datafile, len(last_datafile))
+                idx_nextnext_underscore = last_datafile.find('_', idx_next_underscore+1, len(last_datafile))
+                idx_nextnext_period = last_datafile.find('.', idx_next_underscore+1, len(last_datafile))
+                # Filter out "not found" (-1) results, then take the smallest index
+                candidates = [i for i in (idx_nextnext_underscore,idx_nextnext_period) if i != -1]
+                result = min(candidates) if candidates else -1
+                last_datafile_num = last_datafile[idx_next_underscore+1:result]
+                try:
+                    self.last_datafile_number = int(last_datafile_num)
+                except ValueError as err:
+                    logger.debug('No number entered for last datafile') # TODO 10/26/2026 FIX
+                    self.last_datafile_number = -1
+            # if not: set the number to 0
+            else:
+                self.last_datafile_number = -1
+        
+        # Create datafile name
+        self.this_datafile_number = self.last_datafile_number + 1
+        self.this_datafile_number_padded = str(self.this_datafile_number).zfill(2) # zero pad
+        data_file_name = current_date + '_Load_cell_' + self.this_datafile_number_padded
+        
+        # GUI FEATURES
+        self.data_file_name_lineEdit = QLineEdit(text=data_file_name)
+        self.data_file_textedit = QTextEdit(readOnly=True)
+        self.data_file_dir_lineEdit = QLineEdit(text=main_datafile_directory,readOnly=True)
+        self.data_file_notes_wid = QLineEdit()
+        
+        # BUTTONS
+        self.begin_record_btn = QPushButton(text='Create File && Begin Recording',checkable=True)
+        self.begin_record_btn.clicked.connect(self.begin_record_btn_clicked)
+        self.end_record_btn = QPushButton(text='End Recording',checkable=True)
+        self.end_record_btn.clicked.connect(self.end_recording)
+        self.end_record_btn.setEnabled(False)
+        
+        record_layout = QHBoxLayout()
+        record_layout.addWidget(self.begin_record_btn)
+        record_layout.addWidget(self.end_record_btn)
+        
+        # LAYOUT
+        layout = QFormLayout()
+        layout.addRow(QLabel('Directory:'),self.data_file_dir_lineEdit)
+        layout.addRow(QLabel('File Name:'),self.data_file_name_lineEdit)
+        layout.addRow(QLabel('~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~'))
+        layout.addRow(QLabel('Notes:'),self.data_file_notes_wid)
+        layout.addRow(QLabel('~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~'))
+        layout.addRow(record_layout)
+        layout.addRow(self.data_file_textedit)
+        self.datafile_groupbox.setLayout(layout)
+
+    def new_cal_btn_toggled(self, checked):
+        if checked:
+            # Show calibration widget
+            self.new_cal_widget.show()
+            self.new_cal_btn.setText("Close Calibration Widget")
+        else:
+            # Hide calibration widget
+            self.new_cal_widget.hide()
+            self.new_cal_btn.setText("Open Calibration Widget")
+    
+    
+    ########################################
+    # CONNECT TO DEVICE
+    def get_ports(self):
+        self.port_widget.clear()
+        ports = list_ports.comports()
+        if ports:
+            for ser in ports:
+                port_device = ser[0]
+                port_description = ser[1]
+                if port_device in port_description:
+                    idx1 = port_description.find(port_device)
+                    port_description = port_description[:idx1-2]
+                ser_str = ('{}: {}').format(port_device,port_description)
+                self.port_widget.addItem(ser_str)
+        else:
+            self.port_widget.addItem(noPortMsg)
+
+        # if any are 'Arduino', set the first one to the current index
+        for item_idx in range(0,self.port_widget.count()):
+            this_item = self.port_widget.itemText(item_idx)
+            if 'Arduino' in this_item:
+                break
+        if item_idx != []:
+            self.port_widget.setCurrentIndex(item_idx)
+        else:
+            logger.debug('no Arduinos detected :(')
+    
+    def port_changed(self):
+        if self.port_widget.count() != 0:
+            self.port = self.port_widget.currentText()
+            if self.port == noPortMsg:
+                self.portStr = noPortMsg
+                self.connect_btn.setEnabled(False)
+                self.connect_btn.setText(noPortMsg)
+            else:
+                self.portStr = self.port[:self.port.index(':')]
+                self.connect_btn.setEnabled(True)
+                self.connect_btn.setText("Connect to  " + self.portStr)
+        
+    def toggled_connect(self, checked):
+        if checked:
+            i = self.port.index(':')
+            self.comPort = self.port[:i]
+            self.serial = QtSerialPort.QSerialPort(self.comPort,baudRate=flowSens_baud,readyRead=self.receive)
+            if not self.serial.isOpen():
+                if self.serial.open(QtCore.QIODevice.ReadWrite):
+                    self.set_connected(True)
+                else:
+                    self.set_connected(False)
+            else:
+                self.set_connected(True)
+        else:
+            try:
+                self.serial.close()
+                self.set_connected(False)
+            except AttributeError as err:
+                logger.error("error :( --> %s", err)
+    
+    def set_connected(self, connected):
+        if connected == True:
+            logger.info('Connected to ' + self.port_widget.currentText())
+            self.connect_btn.setText("Disconnect")
+            self.connect_btn.setToolTip("Disconnect from " + self.portStr)
+            self.refresh_btn.setEnabled(False)
+            self.port_widget.setEnabled(False)
+            self.settings_box.setEnabled(True)
+            self.calibration_factor_box.setEnabled(True)
+            self.datafile_groupbox.setEnabled(True)
+        
+        else:
+            logger.info('Disconnected from ' + self.port_widget.currentText())
+            self.connect_btn.setText("Connect")
+            self.connect_btn.setToolTip("Connect to " + self.portStr)
+            self.connect_btn.setChecked(False)
+            self.refresh_btn.setEnabled(True)
+            self.port_widget.setEnabled(True)
+            self.settings_box.setEnabled(False)
+            self.calibration_factor_box.setEnabled(False)
+            self.datafile_groupbox.setEnabled(False)
+
+    ########################################
+    # RECORD DATA
+    def begin_record_btn_clicked(self):
+        # Record button was checked- Begin Recording
+        if self.begin_record_btn.isChecked() == True:
+            logger.debug('begin record button clicked')
+            self.begin_record_btn.setText('Pause Recording')
+            self.end_record_btn.setEnabled(True)
+            
+            # Get file name & directory from GUI
+            datafile_name = self.data_file_name_lineEdit.text()
+            self.datafile_dir = os.path.join(self.data_file_dir_lineEdit.text(),f"{datafile_name}.csv")
+            
+            # If directory does not already exist: Create it
+            if not os.path.exists(self.data_file_dir_lineEdit.text()):
+                os.makedirs(self.data_file_dir_lineEdit.text(), exist_ok=True)
+                #os.mkdir(self.data_file_dir_lineEdit.text())
+                logger.debug('created folder at %s', self.data_file_dir_lineEdit.text())
+            
+            # If file does not already exist: Create it & write header
+            if not os.path.exists(self.datafile_dir):
+                logger.info('Creating new file: %s (%s)', datafile_name, self.datafile_dir)
+                File = datafile_name, ' '
+                file_created_time = get_current_time()
+                file_created_time = file_created_time[:-4]
+                Time = 'File Created: ', str(current_date + ' ' + file_created_time)
+                # Write file header
+                with open(self.datafile_dir,'a',newline='') as f:
+                    writer = csv.writer(f,delimiter=',')
+                    writer.writerow(File)
+                    writer.writerow(Time)
+                # Display (for the user)
+                self.data_file_textedit.append(datafile_name)
+                self.data_file_textedit.append('File Created: ' + str(current_date + ' ' + file_created_time))
+
+                # Write notes to file
+                self.this_file_notes = self.data_file_notes_wid.text()
+                notes_line_header = 'Notes: ', self.this_file_notes
+                with open(self.datafile_dir,'a',newline='') as f:
+                    writer = csv.writer(f,delimiter=',')
+                    writer.writerow(notes_line_header)
+                self.data_file_textedit.append('Notes: ' + self.this_file_notes)
+                
+                # Write variable headers to file
+                DataHead = 'Time','Instrument','Unit','Value'
+                with open(self.datafile_dir,'a',newline='') as f:
+                    writer = csv.writer(f,delimiter=',')
+                    writer.writerow("")
+                    writer.writerow("")
+                    writer.writerow(DataHead)
+            
+            # If file already exists
+            else:
+                logger.warning('File already exists: resuming recording to %s',self.datafile_dir)
+        # Record button was unchecked - Pause Recording
+        else:
+            logger.info('Recording paused')
+            self.begin_record_btn.setText('Resume Recording')
+
+    def end_recording(self):
+        logger.info('Ended recording to file: %s', self.data_file_name_lineEdit.text())        
+        
+        self.last_datafile_number = self.this_datafile_number + 1
+        
+        # update file number in box
+        self.this_datafile_number = self.this_datafile_number + 1
+        self.this_datafile_number_padded = str(self.this_datafile_number).zfill(2) # zero pad
+        data_file_name = current_date + '_datafile_' + self.this_datafile_number_padded
+        self.data_file_name_lineEdit.setText(data_file_name)
+
+        self.begin_record_btn.setText('Create File && Begin Recording')
+        self.begin_record_btn.setChecked(False)
+        self.end_record_btn.setChecked(False)
+        self.end_record_btn.setEnabled(False)
+        self.data_file_textedit.clear()
+   
     
     ########################################
     # SEND/RECEIVE DATA
