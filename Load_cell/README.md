@@ -98,7 +98,13 @@ Arduino script & Python GUI for reading/recording from load cell
     source environment_name/bin/activate
     ```
 
-4. **Run the python application**
+4. **Pull most recent commits from Github**
+
+    ```bash
+    git pull
+    ```
+
+5. **Run the python application**
 
     Windows:
    ```bash

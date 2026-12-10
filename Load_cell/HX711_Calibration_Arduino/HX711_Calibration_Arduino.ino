@@ -45,7 +45,7 @@
 HX711 scale_1;
 HX711 scale_2;
 
-float calibration_factor = 0;
+float calibration_factor = -1907;
 float current_reading_1;
 float current_reading_2;
 String inString;
