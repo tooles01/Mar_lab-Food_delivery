@@ -856,7 +856,7 @@ class app(QGroupBox):
             # if recording is ON: write to datafile
             if self.begin_record_btn.isChecked():
                 current_time = get_current_time()
-                write_to_file = current_time,scale1,scale2,calibration_value,current_time
+                write_to_file = current_time,scale1,scale2,calibration_value
                 with open(self.datafile_dir,'a',newline='') as f:
                     writer = csv.writer(f,delimiter=',')
                     writer.writerow(write_to_file)
