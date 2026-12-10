@@ -844,6 +844,7 @@ class app(QGroupBox):
                 logger.debug('Received from Arduino: %s', text)
                 #self.messages_received_display.append(text)
                 continue
+            current_time = get_current_time()
             to_display = f"{current_time}: {text}"
             self.messages_received_display.append(to_display)
 
