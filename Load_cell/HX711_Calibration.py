@@ -454,6 +454,7 @@ class new_calibration_widget(QWidget):
 
 
 class app(QGroupBox):
+
     def __init__(self, port=""):
         super().__init__()
         self.port = port
@@ -729,8 +730,9 @@ class app(QGroupBox):
             self.connect_btn.setToolTip("Disconnect from " + self.portStr)
             self.refresh_btn.setEnabled(False)
             self.port_widget.setEnabled(False)
-            self.open_settings_btn.setEnabled(False)
-            self.new_cal_btn.setEnabled(False)
+
+            self.open_settings_btn.setEnabled(True)
+            self.new_cal_btn.setEnabled(True)
             self.datafile_groupbox.setEnabled(True)
         
         else:
@@ -740,6 +742,7 @@ class app(QGroupBox):
             self.connect_btn.setChecked(False)
             self.refresh_btn.setEnabled(True)
             self.port_widget.setEnabled(True)
+            
             self.open_settings_btn.setEnabled(False)
             self.new_cal_btn.setEnabled(False)
             self.datafile_groupbox.setEnabled(False)
