@@ -84,7 +84,7 @@ class settings_widget(QWidget):
 
     def __init__(self, parent):
         super().__init__()
-        self.parent = parent
+        self.main_window = parent
 
         self.generate_ui()
 
@@ -109,8 +109,8 @@ class settings_widget(QWidget):
         self.tare_btn_2 = QPushButton(text="Tare Scale 2")
         self.tare_btn_1.setToolTip("Reset Scale 1 to 0.00g")
         self.tare_btn_2.setToolTip("Reset Scale 2 to 0.00g")
-        self.tare_btn_1.clicked.connect(lambda: self.parent.send_to_arduino("tare1"))
-        self.tare_btn_2.clicked.connect(lambda: self.parent.send_to_arduino("tare2"))
+        self.tare_btn_1.clicked.connect(lambda: self.main_window.send_to_arduino("tare1"))
+        self.tare_btn_2.clicked.connect(lambda: self.main_window.send_to_arduino("tare2"))
         
         layout = QHBoxLayout()
         layout.addWidget(self.tare_btn_1, 1)   # stretch factor 1
@@ -124,8 +124,8 @@ class settings_widget(QWidget):
         self.cal_factor_lineedit.setPlaceholderText("-1870")
         self.cal_factor_lineedit.setToolTip("Enter new calibration factor to send")
         self.cal_factor_send_btn = QPushButton("Send")
-        self.cal_factor_lineedit.returnPressed.connect(lambda: self.parent.send_to_arduino(self.cal_factor_lineedit.text()))
-        self.cal_factor_send_btn.clicked.connect(lambda: self.parent.send_to_arduino(self.cal_factor_lineedit.text()))
+        self.cal_factor_lineedit.returnPressed.connect(lambda: self.main_window.send_to_arduino(self.cal_factor_lineedit.text()))
+        self.cal_factor_send_btn.clicked.connect(lambda: self.main_window.send_to_arduino(self.cal_factor_lineedit.text()))
                 
         layout = QFormLayout()
         layout.addRow(self.cal_factor_lineedit,self.cal_factor_send_btn)
@@ -138,8 +138,8 @@ class settings_widget(QWidget):
         self.send_lineedit = QLineEdit()
         self.send_lineedit.setToolTip("Enter string to send")
         self.send_btn = QPushButton("Send")
-        self.send_lineedit.returnPressed.connect(lambda: self.parent.send_to_arduino(self.send_lineedit.text()))
-        self.send_btn.clicked.connect(lambda: self.parent.send_to_arduino(self.send_lineedit.text()))
+        self.send_lineedit.returnPressed.connect(lambda: self.main_window.send_to_arduino(self.send_lineedit.text()))
+        self.send_btn.clicked.connect(lambda: self.main_window.send_to_arduino(self.send_lineedit.text()))
 
         layout = QFormLayout()
         layout.addRow(self.send_lineedit,self.send_btn)
@@ -147,13 +147,13 @@ class settings_widget(QWidget):
 
     def closeEvent(self, event):
         # Untoggle button in parent app
-        self.parent.open_settings_btn.setChecked(False)
+        self.main_window.open_settings_btn.setChecked(False)
 
 class new_calibration_widget(QWidget):
 
     def __init__(self, parent):
         super().__init__()
-        self.parent = parent
+        self.main_window = parent
 
         self.generate_ui()
 
@@ -474,7 +474,7 @@ class new_calibration_widget(QWidget):
     ########################################
     def closeEvent(self, event):
         # Untoggle button in parent app
-        self.parent.new_cal_btn.setChecked(False)
+        self.main_window.new_cal_btn.setChecked(False)
 
 
 class app(QGroupBox):
