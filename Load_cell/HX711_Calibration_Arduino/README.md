@@ -7,13 +7,33 @@ An Arduino sketch for calibrating a load cell with an HX711 24-bit ADC amplifier
 
 You can also tare the scale at any time. Use the automatic estimate to get close, then fine-tune by hand.
 
-## Features
+-----------
+### Table of Contents
+
+- [Features](#features)
+- [Setup](#setup)
+    - [Hardware](#hardware)
+        - [Materials](#materials)
+        - [Assembly](#assembly)
+    - [Firmware](#firmware)
+- [Getting Started](#getting-started)
+- [Calibration](#calibration)
+- [How it works](#how-it-works)
+    - [Serial Commands](#serial-commands)
+    - [Example Output](#example-output)
+- [Notes and Troubleshooting](#notes-and-troubleshooting)
+
+-----------
+
+# Features
 
 - Estimates the calibration factor from a single known weight
 - Lets you enter a calibration factor at runtime, with no re-flashing
 - Re-zeros the scale with a `tare` command
 - Streams live readings and the active calibration factor over serial
 - Prints the raw "zero factor" at startup. You can use it to skip taring in permanent installations.
+
+# Setup
 
 ## Hardware
 
@@ -22,25 +42,28 @@ You can also tare the scale at any time. Use the automatic estimate to get close
 | Component | Notes |
 |---|---|
 | Arduino (Uno, Nano, etc.) | Any board supported by the HX711 library |
-| [HX711 breakout board](https://www.sparkfun.com/sparkfun-load-cell-amplifier-hx711.html) | Load cell amplifier / ADC |
-| Load cell | taken from [WeighGram Top-600](https://www.amazon.com/dp/B000O37TDO?ref=clp_hp_h_pc&th=1) scale |
+| (x2) [HX711 breakout board](https://www.sparkfun.com/sparkfun-load-cell-amplifier-hx711.html) | Load cell amplifier / ADC |
+| (x2) Load cell | taken from [WeighGram Top-600](https://www.amazon.com/dp/B000O37TDO?ref=clp_hp_h_pc&th=1) scale |
 | Dupont wires| |
 | Known reference weight | Any accurately known mass. It must be non-zero. |
 
 ### Assembly
-- Break load cell out of scale.
-- Solder red and black wires to corresponding positions on Sparkfun HX711 amplifier board
-    - red wire --> **RED**
-    - black wire --> **BLK**
-- Solder white and green wires to **opposite** positions on HX711 board
-    - green wire --> **WHT**
-    - white wire --> **GRN**
 
-### Wiring to Arduino
+#### 1. Break each load cell out of the scale.  
+#### 2. Connect each load cell to an HX711 amplifier.
 
-Jumper VCC/VDD on HX711
+*** *Note that green and white positions are reversed.*
 
-#### Scale #1
+| Load cell wire | HX711 |
+|---|---|
+| Red | `RED` |
+| Black | `BLK` |
+| Green | `WHT` |
+| White | `GRN` |
+
+#### 3. Connect HX711 amplifier to Arduino.
+
+##### Scale #1
 | HX711 Pin | Arduino Pin |
 |---|---|
 | `DAT` (data) | `3` |
@@ -48,13 +71,15 @@ Jumper VCC/VDD on HX711
 | `VCC` | `3.3V` # TODO check if this should be 5V instead...|
 | `GND` | `GND` |
 
-#### Scale #2
+##### Scale #2
 | HX711 Pin | Arduino Pin |
 |---|---|
 | `DAT` (data) | `5` |
 | `CLK` (SCK) | `4` |
 | `VCC` | `3.3V` # TODO check if this should be 5V instead...|
 | `GND` | `GND` |
+
+#### 4. Jumper VCC/VDD on HX711.
 
 <!--
 To use different pins, edit these lines:
@@ -75,15 +100,21 @@ To use different pins, edit these lines:
 - Select **HX711-master.zip** from your downloads folder
 
 ### Upload sketch
-- Remove all weight from scale
-- Plug in Arduino via USB
-- Upload sketch
+1. Plug in Arduino via USB
+2. Remove all weight from the scale. The sketch tares automatically.
+3. Upload sketch
     - Open [```HX711_Calibration_Arduino.ino```](HX711_Calibration_Arduino) in the Arduino IDE
     - Select:
         - **Tools** --> **Board** --> Board type you are using
         - **Port** --> Port the board is connected to
         - **Sketch** --> **Upload**
     - Scale will tare and reset to zero
+
+### To check that sketch uploaded successfully:
+1. Open the **Serial Monitor** and set the baud rate to **9600**.
+2. Set the line ending to **Newline** or **Both NL & CR**.
+3. Wait for the initial prompts to appear.
+4. Scale readings will begin to print out.
 
 <br>
 
@@ -95,12 +126,12 @@ To use different pins, edit these lines:
 3. Open the **Serial Monitor** and set the baud rate to **9600**.
 4. Set the line ending to **Newline** or **Both NL & CR**.
 5. **Remove all weight** from the scale during startup. The sketch tares automatically.
-6. Wait for the "Place a weight on the scale" prompt.
+6. Wait for the initial prompts to appear.
 
 <br>
 
 ---
-## Calibration Procedure
+## Calibration
 
 ### Option A: Automatic estimate (recommended first step)
 
@@ -120,44 +151,9 @@ To use different pins, edit these lines:
    - If the reading is **too low**, decrease it.
 3. Repeat until the reading matches.
 
-### Save your result
+<br>
 
-Hard-code the final factor in your own project:
-
-```cpp
-scale.set_scale(YOUR_CALIBRATION_FACTOR);
-scale.tare();
-```
-
-## Serial Commands
-
-| Input | Action |
-|---|---|
-| `tare` | Resets the scale to zero and re-applies the current calibration factor |
-| `weight<grams>` (e.g. `weight50`, `weight102.5`) | Estimates the calibration factor from the known weight currently on the scale |
-| A number (e.g. `-1883`, `2280.5`) | Sets it directly as the calibration factor |
-
-## Example Output
-
-```
-~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
-HX711 calibration combo
-Remove all weight from scale
-After readings begin, place known weight on scale
-Enter any value (must be 2+ digits long) to update the calibration factor
-~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
-Also provides estimated calibration factor
-Zero factor: 8421937
-Place a weight on the scale
-Enter the weight by sending 'weight50' (for 50g)
-Reading: inf g	calibration_factor: 0.00
-received weight: 50 g
-estimated calibration factor: -1879.42
-Reading: 50.02 g	calibration_factor: -1879.42
-```
-
-The values above are only an illustration. Your numbers will differ.
-
+---
 ## How It Works
 
 - **`setup()`** starts serial communication and initializes the HX711. It calls `set_scale()` with no argument, then `tare()` to zero the scale. It prints a baseline "zero factor" and prompts you to place a weight.
@@ -166,14 +162,42 @@ The values above are only an illustration. Your numbers will differ.
   - **`weight<N>`:** reads the average of 10 raw values with `get_value(10)`. The tare offset is already subtracted. It sets `calibration_factor = raw / N`.
   - **Anything else:** parsed as a float and used as the calibration factor.
 
-## Configuration
+### Serial Commands
 
-| Variable | Default | Description |
-|---|---|---|
-| `DOUT` | `3` | HX711 data pin |
-| `CLK` | `2` | HX711 clock pin |
-| `calibration_factor` | `0` | Starting scale factor. It is replaced when you run a calibration. |
+| Input | Action |
+|---|---|
+| `tare` | Resets the scale to zero and re-applies the current calibration factor |
+| `weight<grams>` (e.g. `weight50`, `weight102.5`) | Estimates the calibration factor from the known weight currently on the scale |
+| A number (e.g. `-1883`, `2280.5`) | Sets it directly as the calibration factor |
 
+### Example Output
+
+```
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+HX711_Calibration_Arduino.ino
+Sketch for reading from (x2) HX711 load cell amplifiers
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+To get the estimated calibration factor:
+ * Place a known weight on the scale
+ * Enter the weight by sending 'weight50' (for 50g)
+To update the calibration factor:
+ * Enter any value (must be 2+ digits long)
+To tare the scale:
+ * Send 'tare'
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+Zero factor_1: 84217
+Zero factor_2: -12634
+Scale1: 0.02 g	Scale2: -0.01 g	calibration_factor: -1907.00
+Scale1: -0.01 g	Scale2: 0.03 g	calibration_factor: -1907.00
+Scale1: 0.00 g	Scale2: 0.01 g	calibration_factor: -1907.00
+```
+
+The values above are only an illustration. Your numbers will differ.
+
+<br>
+
+---
 ## Notes and Troubleshooting
 
 - **Initial readings show `inf` or `nan`:** The calibration factor starts at `0`, and the library divides by it. This is expected. It resolves after you send a `weight` command or enter a factor.

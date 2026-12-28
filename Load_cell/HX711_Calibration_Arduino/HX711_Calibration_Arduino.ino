@@ -57,13 +57,20 @@ float weight_value;
 
 void setup() {
   Serial.begin(9600);
-  Serial.println("~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~");
-  Serial.println("HX711 calibration combo");
-  Serial.println("Remove all weight from scale");
-  Serial.println("After readings begin, place known weight on scale");
-  Serial.println("Enter any value (must be 2+ digits long) to update the calibration factor");
-  Serial.println("~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~");
-  Serial.println("Also provides estimated calibration factor");
+  Serial.println(F(
+    "~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~\n"
+    "HX711_Calibration_Arduino.ino\n"
+    "Sketch for reading from (x2) HX711 load cell amplifiers\n"
+    "~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~\n"
+    "To get the estimated calibration factor:\n"
+    " * Place a known weight on the scale\n"
+    " * Enter the weight by sending 'weight50' (for 50g)\n"
+    "To update the calibration factor:\n"
+    " * Enter any value (must be 2+ digits long)\n"
+    "To tare the scale:\n"
+    " * Send 'tare'\n"
+    "~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~\n"
+  ));
   
   scale_1.begin(DOUT_1, CLK_1);
   scale_1.set_scale();
@@ -78,9 +85,7 @@ void setup() {
   Serial.println(zero_factor_1);
   Serial.print("Zero factor_2: "); //This can be used to remove the need to tare the scale. Useful in permanent scale1 projects.
   Serial.println(zero_factor_2);
-
-  Serial.println("Place a weight on the scale1");
-  Serial.println("Enter the weight by sending 'weight50' (for 50g)");
+  
 }
 
 void loop() {
