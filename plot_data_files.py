@@ -8,7 +8,7 @@ Plotting calibration datafiles over time to check for load cell drift
 Requirements
     matplotlib
 
-
+    
 ST 2026
 '''
 
@@ -20,13 +20,28 @@ import matplotlib.pyplot as plt
 # make 1 data point for every 30 seconds (average readings_raw + std dev)
 # plot these 
 
-# import the file
+# Import the file
+# 2026-09-28
 file_name = '2026-09-28_datafile_00_0g'
 file_name = '2026-09-28_datafile_07_0g'
-file_name = '2026-09-28_datafile_12_50g'
-file_name = '2026-09-28_datafile_13_100g'
-#file_name = os.path.join('2026-09-28_over_time',file_name)
+file_name = '2026-09-28_datafile_10_0g'
 
+file_name = '2026-09-28_datafile_03_10g'
+file_name = '2026-09-28_datafile_05_10g'
+file_name = '2026-09-28_datafile_08_10g'
+file_name = '2026-09-28_datafile_11_10g'
+
+file_name = '2026-09-28_datafile_04_50g'
+file_name = '2026-09-28_datafile_06_50g'
+file_name = '2026-09-28_datafile_09_50g'
+file_name = '2026-09-28_datafile_12_50g'
+
+file_name = '2026-09-28_datafile_13_100g'
+
+file_name = os.path.join('2026-09-28_over_time',file_name)
+
+'''
+#2026-11-02
 file_name = '2026-11-02_datafile_00_100g'
 file_name = '2026-11-02_datafile_01_100g'
 file_name = '2026-11-02_datafile_02_100g'
@@ -36,50 +51,83 @@ average_the_data = 'yes'
 #file_name = '2026-11-02_datafile_03'    # Place 200mg, then 100mg
 #average_the_data = 'no'
 file_name = '2026-11-02_datafile_04_400g'
-file_name = '2026-11-09_datafile_00_400g'
+'''
+#file_name = '2026-11-09_datafile_00_400g'
 
 #file_date = '2026-09-28'
 #full_filepath = os.path.join(os.getcwd(), 'data_files',file_date, f"{file_name}.csv")
 plot_in = 'seconds'
 plot_in = 'minutes'
-file_name = '2026-11-02_datafile_02_100g'
-file_name = '2026-11-09_datafile_00_400g - Copy'
+#file_name = '2026-11-02_datafile_02_100g'
+
+# 2026-11-09
+#file_name = '2026-11-09_datafile_00_400g - Copy'
+
+average_the_data = 'yes'
+
 full_filepath = os.path.join(os.getcwd(), 'data_files', f"{file_name}.csv")
+
+def load_data(path):
+
+    time_seconds_raw = []
+    readings = []
+    calibration_factor = []
+    
+    with open(path,newline='') as f:
+        # Cut off the first 6 lines (header)
+        csv_reader = csv.reader(f)
+        line_1 = next(csv_reader)
+        line_2 = next(csv_reader)
+        line_3 = next(csv_reader)
+        line_4 = next(csv_reader)
+        line_5 = next(csv_reader)
+        line_6 = next(csv_reader)
+
+        # Load all of the data in
+        for row in csv_reader:
+            
+            # Get time (in seconds)
+            t = datetime.strptime(row[0],"%H:%M:%S.%f") # convert to datetime type
+            s = t.hour * 3600 + t.minute * 60 + t.second + t.microsecond / 1e6  # convert to seconds
+            time_seconds_raw.append(s)
+            
+            # Get reading
+            r_raw = float(row[1])
+            readings.append(r_raw)
+            
+            # Get calibration factor
+            calibration_factor.append(row[2])
+    
+    if not time_seconds_raw:
+        raise ValueError("No valid data rows found.")
+
+    # Start time at 0
+    t0 = time_seconds_raw[0]
+    time_seconds = [s - t0 for s in time_seconds_raw]
+
+    return time_seconds,readings,calibration_factor
+                
 
 def main():
 
-    time_raw = []
+    time_seconds = []
     readings_raw = []
     calibration_factor = []
     try:
-        with open(full_filepath,newline='') as f:
-            # Cut off the first 6 lines (header)
-            csv_reader = csv.reader(f)
-            line_1 = next(csv_reader)
-            line_2 = next(csv_reader)
-            line_3 = next(csv_reader)
-            line_4 = next(csv_reader)
-            line_5 = next(csv_reader)
-            line_6 = next(csv_reader)
-
-            # Load all of the data in
-            for row in csv_reader:
-                time_raw.append(row[0])
-                readings_raw.append(row[1])
-                calibration_factor.append(row[2])
-        
+        time_seconds,readings_raw,calibration_factor = load_data(full_filepath)
+        # time and readings are strings, need to convert to float
         all_data_averaged = []
         all_start_times = []
 
-        final_time = datetime.strptime(time_raw[-1], "%H:%M:%S.%f")
+        final_time = datetime.strptime(time_seconds[-1], "%H:%M:%S.%f")
 
         # Now parse the data or whatever
-        start_time = datetime.strptime(time_raw[0], "%H:%M:%S.%f")
+        start_time = datetime.strptime(time_seconds[0], "%H:%M:%S.%f")
         cutoff_time = start_time + timedelta(seconds=30)
 
         # Get data for the first 30 seconds
         first_30_seconds = [
-            float(readings_raw[i]) for i, t in enumerate(time_raw)
+            float(readings_raw[i]) for i, t in enumerate(time_seconds)
             if datetime.strptime(t, "%H:%M:%S.%f") <= cutoff_time
         ]
         average = sum(first_30_seconds) / len(first_30_seconds)
@@ -92,7 +140,7 @@ def main():
         while (prev_cutoff_time <= final_time):
             cutoff_time = start_time + timedelta(seconds=30)            
             next_30_seconds = [
-                float(readings_raw[i]) for i, t in enumerate(time_raw)
+                float(readings_raw[i]) for i, t in enumerate(time_seconds)
                 if datetime.strptime(t, "%H:%M:%S.%f") <= cutoff_time
             ]
             average = sum(next_30_seconds) / len(next_30_seconds)
@@ -161,10 +209,8 @@ def main():
         '''
 
         #plt.xlim(0, time_seconds[len(time_seconds)-1])
-        if plot_in == 'seconds':
-            plt.xlabel('Time (seconds)')
-        if plot_in == 'minutes':
-            plt.xlabel('Time (minutes)')
+        unit = 'minutes' if plot_in == 'minutes' else 'seconds'
+        plt.xlabel(f'Time({unit})')
         plt.ylabel('Reading (g)')
         title = 'Sensor Readings Over Time: ' + file_name
         plt.title(title)
@@ -179,4 +225,5 @@ def main():
         print(f"ERROR: File does not exist: {e}")
 
 
-main()
+if __name__ == '__main__':
+    main()
