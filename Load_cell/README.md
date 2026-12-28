@@ -2,7 +2,24 @@
 
 Arduino script & Python GUI for reading/recording from load cell
 
-### Contents
+-----------
+### Table of Contents
+
+- [Files](#files)
+- [Setup](#setup)
+    - [Hardware](#hardware)
+    - [Firmware](#firmware)
+    - [Software](#software)
+- [Quick Start](#quick-start)
+- [Usage](#usage)
+    - [Basic usage](#basic-usage)
+    - [To tare](#to-tare)
+    - [To calibrate](#to-calibrate)
+
+
+-----------
+
+## Files
 
 - [HX711_Calibration.py](HX711_Calibration.py)
     - Python GUI for running calibrations. To be used with [HX711_Calibration_Arduino](HX711_Calibration_Arduino).
@@ -12,7 +29,7 @@ Arduino script & Python GUI for reading/recording from load cell
 <br>
 
 ---
-# Setup
+## Setup
 
 ### [Hardware](HX711_Calibration_Arduino/README.md#hardware)
 
@@ -78,8 +95,6 @@ Arduino script & Python GUI for reading/recording from load cell
 ---
 # Quick Start
 
-## Run GUI
-
 1. **Open command prompt/terminal**
 2. **Navigate into the directory "Mar_lab-Food_delivery"**
     
@@ -120,6 +135,9 @@ Arduino script & Python GUI for reading/recording from load cell
 # Usage
 
 ## Basic usage
+
+#TODO update images
+
 - Open the GUI and connect to the Arduino
 ![image](images/connect_to_device.png)
 - Current reading and calibration factor will be displayed in the "Data received" box
