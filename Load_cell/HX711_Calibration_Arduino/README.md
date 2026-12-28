@@ -158,7 +158,8 @@ To use different pins, edit these lines:
 
 - **`setup()`** starts serial communication and initializes the HX711. It calls `set_scale()` with no argument, then `tare()` to zero the scale. It prints a baseline "zero factor" and prompts you to place a weight.
 - **`loop()`** applies the current `calibration_factor`, reads the weight with `get_units()`, and prints the reading and the factor. It then checks the serial buffer for one of three inputs:
-  - **`tare`:** re-zeros the scale.
+  - **`tare1`:** re-zeros scale 1.
+  - **`tare2`:** re-zeros scale 2.
   - **`weight<N>`:** reads the average of 10 raw values with `get_value(10)`. The tare offset is already subtracted. It sets `calibration_factor = raw / N`.
   - **Anything else:** parsed as a float and used as the calibration factor.
 
@@ -182,8 +183,9 @@ To get the estimated calibration factor:
  * Enter the weight by sending 'weight50' (for 50g)
 To update the calibration factor:
  * Enter any value (must be 2+ digits long)
-To tare the scale:
- * Send 'tare'
+To tare the scales:
+ * Send 'tare1' for scale 1
+ * Send 'tare2' for scale 2
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
 Zero factor_1: 84217

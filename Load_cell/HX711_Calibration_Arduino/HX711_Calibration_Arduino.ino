@@ -67,8 +67,9 @@ void setup() {
     " * Enter the weight by sending 'weight50' (for 50g)\n"
     "To update the calibration factor:\n"
     " * Enter any value (must be 2+ digits long)\n"
-    "To tare the scale:\n"
-    " * Send 'tare'\n"
+    "To tare the scales:\n"
+    " * Send 'tare1' for scale 1\n"
+    " * Send 'tare2' for scale 2\n"
     "~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~\n"
   ));
   
@@ -107,10 +108,15 @@ void loop() {
   if (Serial.available()) {
     inString = Serial.readString();
     inString.trim();  // remove leading/trailing whitespaces
-    if (inString.equals("tare")) {
+
+    // Tare
+    if (inString.equals("tare1")) {
       Serial.println("Resetting scale1 to zero");
       scale_1.tare();
       scale_1.set_scale(calibration_factor); //Adjust to this calibration factor
+    }
+    else if (inString.equals("tare2")) {
+      Serial.println("Resetting scale2 to zero");
       scale_2.tare();
       scale_2.set_scale(calibration_factor); //Adjust to this calibration factor
     }
@@ -135,8 +141,8 @@ void loop() {
 
       Serial.print("estimated calibration factor: ");
       Serial.println(calibration_factor);
-
     }
+
     // Set calibration factor
     else {
       // set the calibration factor to this number
