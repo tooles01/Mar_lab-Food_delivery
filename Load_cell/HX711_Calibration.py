@@ -125,6 +125,10 @@ class settings_widget(QWidget):
         layout.addRow(self.send_lineedit,self.send_btn)
         self.calibration_factor_box.setLayout(layout)
 
+    def closeEvent(self, event):
+        # Untoggle button in parent app
+        self.parent.open_settings_btn.setChecked(False)
+
 class new_calibration_widget(QWidget):
 
     def __init__(self, parent):
