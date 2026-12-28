@@ -93,37 +93,57 @@ class settings_widget(QWidget):
     def generate_ui(self):
         self.create_settings_box()
         self.create_calibration_factor_box()
+        self.create_manual_send_box()
 
         layout = QVBoxLayout()
         layout.addWidget(self.settings_box)
         layout.addWidget(self.calibration_factor_box)
+        layout.addWidget(self.manual_send_box)
         self.setLayout(layout)
         self.settings_box.setMaximumHeight(self.settings_box.sizeHint().height())
 
     def create_settings_box(self):
         self.settings_box = QGroupBox('Settings')
         
-        self.tare_lbl = QLabel("<--- Only click this if there is nothing on the scale")
-        self.tare_btn = QPushButton(text="Tare")
-        self.tare_btn.clicked.connect(lambda: self.parent.send_to_arduino("tare"))
+        self.tare_btn_1 = QPushButton(text="Tare Scale 1")
+        self.tare_btn_2 = QPushButton(text="Tare Scale 2")
+        self.tare_btn_1.setToolTip("Reset Scale 1 to 0.00g")
+        self.tare_btn_2.setToolTip("Reset Scale 2 to 0.00g")
+        self.tare_btn_1.clicked.connect(lambda: self.parent.send_to_arduino("tare1"))
+        self.tare_btn_2.clicked.connect(lambda: self.parent.send_to_arduino("tare2"))
         
-        layout = QFormLayout()
-        layout.addRow(self.tare_btn,self.tare_lbl)
+        layout = QHBoxLayout()
+        layout.addWidget(self.tare_btn_1, 1)   # stretch factor 1
+        layout.addWidget(self.tare_btn_2, 1)
         self.settings_box.setLayout(layout)
     
     def create_calibration_factor_box(self):
         self.calibration_factor_box = QGroupBox("Calibration Factor")
         
+        self.cal_factor_lineedit = QLineEdit()
+        self.cal_factor_lineedit.setPlaceholderText("-1870")
+        self.cal_factor_lineedit.setToolTip("Enter new calibration factor to send")
+        self.cal_factor_send_btn = QPushButton("Send")
+        self.cal_factor_lineedit.returnPressed.connect(lambda: self.parent.send_to_arduino(self.cal_factor_lineedit.text()))
+        self.cal_factor_send_btn.clicked.connect(lambda: self.parent.send_to_arduino(self.cal_factor_lineedit.text()))
+                
+        layout = QFormLayout()
+        layout.addRow(self.cal_factor_lineedit,self.cal_factor_send_btn)
+        self.calibration_factor_box.setLayout(layout)
+
+    def create_manual_send_box(self):
+        # NOTE: Should be no need for this box, putting it in just in case
+        self.manual_send_box = QGroupBox("Manual send")
+
         self.send_lineedit = QLineEdit()
-        self.send_lineedit.setPlaceholderText("-1870")
-        self.send_lineedit.setToolTip("Enter new calibration factor to send")
+        self.send_lineedit.setToolTip("Enter string to send")
         self.send_btn = QPushButton("Send")
         self.send_lineedit.returnPressed.connect(lambda: self.parent.send_to_arduino(self.send_lineedit.text()))
         self.send_btn.clicked.connect(lambda: self.parent.send_to_arduino(self.send_lineedit.text()))
-                
+
         layout = QFormLayout()
         layout.addRow(self.send_lineedit,self.send_btn)
-        self.calibration_factor_box.setLayout(layout)
+        self.manual_send_box.setLayout(layout)
 
     def closeEvent(self, event):
         # Untoggle button in parent app
@@ -884,7 +904,9 @@ class app(QGroupBox):
             if self.serial.isOpen():
                 if len(bArr_send) > 0:
                     self.serial.write(bArr_send)                # send to Arduino
-                    self.raw_write_display.append(strToSend)    # Display string that was sent
+                    current_time = get_current_time()
+                    to_display = f"{current_time}: {strToSend}"
+                    self.raw_write_display.append(to_display)    # Display string that was sent
                 else:
                     logger.warning("Nothing to send")
             else:
